@@ -102,11 +102,68 @@ kbd{background:#f0ece7;border-radius:5px;padding:1px 6px;font-family:inherit;fon
 .switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;font-size:13px}
 .switch input{accent-color:var(--accent);width:16px;height:16px}
 #fileerr{display:none;background:#fff3cd;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px}
+
+/* ===== 폰 세로 화면: 한 화면에 영상→타임라인→대형도→컨트롤 순으로 촘촘하게 ===== */
+@media (max-width:700px) and (orientation:portrait){
+  header{padding:8px 10px;gap:8px}
+  header h1{font-size:15px;white-space:nowrap}
+  header .h-full,header .hint,header .spacer{display:none}
+  .tabs{margin-left:auto}.tabs button{padding:5px 10px;font-size:13px}
+  main{display:flex;flex-direction:column;gap:8px;padding:8px}
+  main>section,main>aside,#cardVid{display:contents}
+  #fileerr{order:0}
+  #stage{order:1;border-radius:10px;min-height:0}
+  #vwrap.yt{width:100%}
+  video{max-height:42vh}
+  #timeline{order:2;margin:2px 0 0;height:34px}
+  #tl-segs{top:6px;height:20px}#tl-ab{top:3px;height:26px}#tl-head{height:30px}#tl-marks{top:28px}
+  .timerow{order:3;font-size:11px;margin-top:-4px}
+  #cardForm{order:4;padding:6px 8px}
+  #formation{aspect-ratio:620/290}
+  #cardForm h3{display:none}
+  #cardForm .note{display:none}
+  #cardForm .switch{font-size:12px;margin-bottom:2px!important}
+  #cardVid .controls{order:5;margin-top:0;gap:5px}
+  #cardMe{order:6;padding:8px 10px}
+  #cardMe .note{display:none}
+  #cardMe h3{margin-bottom:6px}
+  #cardSongs{order:7;margin-top:0!important;padding:8px 10px}
+  #cardSongs h3 span{display:none}
+  #cardBm{order:8;padding:8px 10px}
+  #cardKeys{display:none}
+  #cardVid .controls>.lbl:not(#abtxt):not(#syncRow){display:none}
+  #gGap::before,#gSpeed::before{display:flex;align-items:center;padding:0 6px;font-size:11px;color:var(--muted);background:#f6f4f1;border-right:1px solid var(--line)}
+  #gGap::before{content:'쉬기'}#gSpeed::before{content:'배속'}
+  #bmName{display:none}
+  #abtxt{font-size:11px!important}
+  #syncRow{font-size:11px}
+  #syncRow .btn{padding:3px 7px!important}
+  #cardMe h3{display:none}
+  #cardMe{padding:6px 8px}
+  .song i{display:none}
+  .song{padding:5px 8px}
+  #cardSongs h3{margin-bottom:5px}
+  #cardSongs .row{margin-top:5px}
+  .card h3{font-size:12px;margin-bottom:6px}
+  .btn{padding:5px 8px;font-size:13px;border-radius:8px}
+  .group button{padding:5px 8px;font-size:13px}
+  .divider{display:none}
+  .lbl{font-size:11px;margin-left:2px}
+  #abtxt{flex-basis:100%;margin:0}
+  #bmName{width:110px!important;padding:5px 8px!important;font-size:13px!important}
+  .switch{font-size:12px}
+  .songs{gap:5px}
+  .song{min-width:0;padding:5px 9px;border-radius:9px}
+  .song b{font-size:13px}.song i{font-size:10px}
+  .mem{padding:3px 9px;font-size:13px}
+  #nowsong{font-size:12px;top:6px;left:6px;padding:3px 8px}
+  #loopinfo{top:6px;right:6px;font-size:11px}
+}
 </style>
 </head>
 <body>
 <header>
-  <h1>슈와이스 <span>TWICE</span> 메들리 연습</h1>
+  <h1><span class="h-full">슈와이스 </span><span>TWICE</span><span class="h-full"> 메들리</span> 연습</h1>
   <div class="tabs" id="modeTabs">
     <button data-mode="dance" class="on">💃 안무 영상</button>
     <button data-mode="jenny">🐢 제니 버전</button>
@@ -118,7 +175,7 @@ kbd{background:#f0ece7;border-radius:5px;padding:1px 6px;font-family:inherit;fon
 <main>
 <section>
   <div id="fileerr"></div>
-  <div class="card">
+  <div class="card" id="cardVid">
     <div id="stage">
       <div id="vwrap">
         <video id="v" playsinline preload="auto"></video>
@@ -172,7 +229,7 @@ kbd{background:#f0ece7;border-radius:5px;padding:1px 6px;font-family:inherit;fon
     </div>
   </div>
 
-  <div class="card" style="margin-top:14px">
+  <div class="card" id="cardSongs" style="margin-top:14px">
     <h3>연습할 곡 선택 <span style="font-weight:400">— 여러 곡 선택 가능, 선택한 곡만 순서대로 재생·반복</span></h3>
     <div class="songs" id="songs"></div>
     <div class="row">
@@ -195,11 +252,11 @@ kbd{background:#f0ece7;border-radius:5px;padding:1px 6px;font-family:inherit;fon
     <canvas id="formation" width="620" height="496"></canvas>
     <div class="note">영상 속 위치를 자동 추적해서 그린 대략적인 대형이에요. 카메라가 앞뒤로 움직이는 효과는 빼고 멤버끼리의 상대 위치만 보여줘요. 가려서 안 보이는 사람은 직전 위치로 추정해서 점선으로 표시돼요.</div>
   </div>
-  <div class="card">
+  <div class="card" id="cardBm">
     <h3>저장한 구간</h3>
     <div id="bms"><div class="note" style="margin:0">아직 없어요. A–B를 정하고 ☆ 구간 저장을 눌러보세요.</div></div>
   </div>
-  <div class="card">
+  <div class="card" id="cardKeys">
     <h3>단축키</h3>
     <div class="keys">
       <span><kbd>Space</kbd></span><span>재생 / 일시정지</span>
@@ -654,6 +711,9 @@ function updateTags(){
 
 /* ===================== 대형도 ===================== */
 const cv=$('#formation'), cx=cv.getContext('2d');
+const mqPhone=window.matchMedia('(max-width:700px) and (orientation:portrait)');
+function fitCanvas(){ const h=mqPhone.matches?290:496; if(cv.height!==h) cv.height=h; }
+fitCanvas(); try{ mqPhone.addEventListener('change',fitCanvas); }catch(e){ mqPhone.addListener&&mqPhone.addListener(fitCanvas); }
 let lastForm=null;
 function formationTime(){
   if(st.mode==='dance') return V.currentTime+st.sync;
@@ -674,14 +734,15 @@ function drawFormation(){
   for(let i=1;i<3;i++){cx.beginPath();cx.moveTo(sx+8,sy+sh*i/3);cx.lineTo(sx+sw-8,sy+sh*i/3);cx.stroke();}
   cx.setLineDash([]);
   cx.fillStyle='#9a928a'; cx.font='600 22px sans-serif'; cx.textAlign='center';
-  cx.fillText('뒤', W/2, 28);
-  cx.fillText('앞 · 카메라 (거울)', W/2, H-22);
+  // 앞(카메라·거울)을 위, 뒤를 아래로 표시
+  cx.fillText('앞 · 카메라 (거울)', W/2, 28);
+  cx.fillText('뒤', W/2, H-22);
   if(st.curFile!=='main'){ cx.fillStyle='#b9b1a8'; cx.font='500 22px sans-serif'; cx.textAlign='center'; cx.fillText('이 곡은 대형 정보가 없어요', W/2, sy+sh/2); return; }
   const ft=formationTime(); const p = ft==null?null:trackAt(ft);
   if(!p){ cx.fillStyle='#b9b1a8'; cx.font='500 22px sans-serif'; cx.fillText('곡 구간을 재생하면 대형이 보여요', W/2, sy+sh/2); return; }
   // depth: 발 y → 무대 앞뒤. 프레임별로 정규화하지 않고 고정 범위 사용
   const pts=MEMBERS.map((m,k)=>{const q=p[k]; if(!q) return null;
-    return {m, x:sx+34+q[2]*(sw-68), y:sy+34+q[3]*(sh-68), est:!q[4]};});
+    return {m, x:sx+34+q[2]*(sw-68), y:sy+34+(1-q[3])*(sh-68), est:!q[4]};});
   const flip = st.flip; // 좌우 반전 켜면 대형도도 같이 반전
   // 동선(궤적): 지난 3초(연한 선) + 앞으로 3초(점선·화살표), 현재 곡 구간 안에서만
   const TR_S=3;
@@ -691,7 +752,7 @@ function drawFormation(){
     for(const id in segs){ const g=segs[id]; if(g.f==='main' && ft>=g.a && ft<g.b){ lo=Math.max(lo,g.a); hi=Math.min(hi,g.b); } }
     trk.forEach(mk=>{
       const isMe=MEMBERS[mk].id===st.me, dimO=st.me&&!isMe;
-      const P=t=>{ const q=trackAt(t); if(!q||!q[mk]) return null; let x=sx+34+q[mk][2]*(sw-68); if(flip) x=sx+sw-(x-sx); return [x, sy+34+q[mk][3]*(sh-68)]; };
+      const P=t=>{ const q=trackAt(t); if(!q||!q[mk]) return null; let x=sx+34+q[mk][2]*(sw-68); if(flip) x=sx+sw-(x-sx); return [x, sy+34+(1-q[mk][3])*(sh-68)]; };
       const path=(t0,t1)=>{ const a=[]; for(let t=t0;t<=t1+1e-6;t+=0.2){ const q=P(t); if(q) a.push(q); } return a; };
       const col=MEMBERS[mk].color, k=dimO?.5:1, wd=isMe?1:0.75;
       const past=path(lo,ft), fut=path(ft,hi);
