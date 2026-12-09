@@ -671,7 +671,7 @@ function drawFormation(){
       cx.globalAlpha=.95; cx.lineWidth=5; cx.setLineDash([10,9]); cx.beginPath(); fut.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1])); cx.stroke(); cx.setLineDash([]);
       // 1초마다 점 + 숫자
       cx.fillStyle=col; cx.font='700 15px sans-serif'; cx.textAlign='center';
-      for(let s=1;s<=5;s++){ const t=ft+s; if(t>hi) break; const q=P(t); if(!q) continue; cx.beginPath(); cx.arc(q[0],q[1],5,0,7); cx.fill(); cx.fillText(s+'초',q[0],q[1]-11); }
+      let lp=P(ft)||[-99,-99]; for(let s=1;s<=5;s++){ const t=ft+s; if(t>hi) break; const q=P(t); if(!q) continue; cx.beginPath(); cx.arc(q[0],q[1],5,0,7); cx.fill(); if(Math.hypot(q[0]-lp[0],q[1]-lp[1])>34){ cx.fillText(s+'초',q[0],q[1]-11); lp=q; } }
       // 끝 화살표
       const e=fut[fut.length-1], d=fut[Math.max(0,fut.length-4)], ang=Math.atan2(e[1]-d[1],e[0]-d[0]);
       if(Math.hypot(e[0]-d[0],e[1]-d[1])>2){ cx.beginPath(); cx.moveTo(e[0]+Math.cos(ang)*14,e[1]+Math.sin(ang)*14); cx.lineTo(e[0]+Math.cos(ang+2.5)*12,e[1]+Math.sin(ang+2.5)*12); cx.lineTo(e[0]+Math.cos(ang-2.5)*12,e[1]+Math.sin(ang-2.5)*12); cx.closePath(); cx.fill(); }
