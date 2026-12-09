@@ -361,6 +361,8 @@ function onTick(){
   if(st.waiting) return;
   const t=V.currentTime;
   const playing = !V.paused || V.ended;
+  // 유튜브 광고 중엔 본영상 시간이 0 근처로 보고됨 → 그동안은 위치를 건드리지 않음 (건드리면 광고가 멈춤)
+  if(isYT() && t<0.5) return;
   const ab=st.ab[st.mode];
   if(ab && ab.f===st.curFile && ab.b!=null){
     if(t>=ab.b || t<ab.a-0.3){ loopBack(ab.a); }
