@@ -32,6 +32,7 @@ video{display:block;max-width:100%;max-height:70vh}
 #vwrap.flip video,#vwrap.flip #tags,#vwrap.flip #ytbox{transform:scaleX(-1)}
 #vwrap.yt{width:min(100%,calc(70vh*16/9));aspect-ratio:16/9}
 #ytbox{display:none;position:absolute;inset:0}#ytbox iframe{width:100%;height:100%;border:0;display:block}
+.yw{position:absolute;inset:0}
 #vwrap.flip .tag span{display:inline-block;transform:scaleX(-1)}
 #tags{position:absolute;inset:0;pointer-events:none}
 .tag{position:absolute;transform:translate(-50%,-100%);transition:left .12s linear, top .12s linear, opacity .2s;white-space:nowrap}
@@ -121,7 +122,7 @@ kbd{background:#f0ece7;border-radius:5px;padding:1px 6px;font-family:inherit;fon
     <div id="stage">
       <div id="vwrap">
         <video id="v" playsinline preload="auto"></video>
-        <div id="ytbox"><div id="yt"></div></div>
+        <div id="ytbox"><div id="ywM" class="yw"><div id="yt"></div></div><div id="ywP" class="yw" style="display:none"><div id="yt2"></div></div></div>
         <div id="tags"></div>
       </div>
       <div id="nowsong"></div>
@@ -186,10 +187,11 @@ kbd{background:#f0ece7;border-radius:5px;padding:1px 6px;font-family:inherit;fon
   <div class="card" id="cardMe">
     <h3>내 포지션</h3>
     <div class="members" id="members"></div>
-    <div class="note">고르면 영상 이름표와 대형도에서 내 자리가 강조되고, 대형도에 지난 5초(연한 선)와 앞으로 5초(점선·화살표) 동선이 표시돼요.</div>
+    <div class="note">고르면 영상 이름표와 대형도에서 내 자리가 강조되고, 대형도에 지난 3초(연한 선)와 앞으로 3초(점선·화살표) 동선이 표시돼요.</div>
   </div>
   <div class="card" id="cardForm">
     <h3>무대 대형 <span style="font-weight:400" id="formNote">(영상 기준)</span></h3>
+    <label class="switch" style="margin-bottom:8px"><input type="checkbox" id="cTrail"> 모두의 동선 보기 (±3초)</label>
     <canvas id="formation" width="620" height="496"></canvas>
     <div class="note">영상 속 위치를 자동 추적해서 그린 대략적인 대형이에요. 카메라가 앞뒤로 움직이는 효과는 빼고 멤버끼리의 상대 위치만 보여줘요. 가려서 안 보이는 사람은 직전 위치로 추정해서 점선으로 표시돼요.</div>
   </div>
@@ -293,31 +295,59 @@ const YT_IDS={main:YT_ID, praise:'HzFtk3jqFA4'};
 let ytLoaded='main';
 st.praiseDur=load('praiseDur',180);
 function setPraiseDur(d){ d=Math.round(d*10)/10; if(d>5 && Math.abs(d-st.praiseDur)>0.3){ st.praiseDur=d; save('praiseDur',d); drawTimeline(); renderSongs(); } }
-// 광고 재생 중이면 getDuration()이 광고 길이를 돌려줌 → 본영상 길이와 다르면 광고(또는 아직 로딩 중)로 판단
-function ytAd(){ if(!ytReady) return true; if(ytLoaded!=='main') return false; const d=yt.getDuration(); return !(d>240 && d<270); }
+/* 광고 대책: 영상을 '시작 위치 지정'으로 불러온 뒤, 본영상이 그 위치에서 실제로 재생되는 걸 확인하기 전까지는
+   페이지가 유튜브를 일절 조작하지 않음(이동·일시정지·배속 변경 모두). 광고 중에 조작하면 광고가 멈춤.
+   메들리와 찬양은 플레이어를 따로 두고 번갈아 보여줌 → 곡을 오가도 영상을 다시 불러오지 않아 광고가 또 나오지 않음. */
+let ytConfirmed=false, ytCueStart=0, ytSeenAt=0;
+const PL={main:{pl:null,ready:false,conf:false,cue:0,seen:0,wrap:'ywM',el:'yt'}, praise:{pl:null,ready:false,conf:false,cue:0,seen:0,wrap:'ywP',el:'yt2'}};
+function ytSwitch(f){
+  if(f===ytLoaded) return;
+  const o0=PL[ytLoaded]; o0.conf=ytConfirmed; o0.cue=ytCueStart; o0.seen=ytSeenAt;
+  try{ if(yt&&ytReady) yt.pauseVideo(); }catch(e){}
+  ytLoaded=f; const o=PL[f]; yt=o.pl; ytReady=o.ready; ytConfirmed=o.conf; ytCueStart=o.cue; ytSeenAt=o.seen;
+  for(const k in PL) $('#'+PL[k].wrap).style.display = k===f?'block':'none';
+}
+function ytCue(f,t,play){
+  ytSwitch(f);
+  if(!ytReady){ ytPending={f,t,play}; return; }
+  V._lt=t; V._ltAt=performance.now()+900;
+  if(ytConfirmed){ yt.seekTo(t,true); if(play) yt.playVideo(); else yt.pauseVideo(); return; }   // 이미 본영상 재생 확인됨 → 다시 불러오지 않고 이동만
+  ytCueStart=t; ytSeenAt=0;
+  yt[play?'loadVideoById':'cueVideoById']({videoId:YT_IDS[f],startSeconds:t});
+}
+function ytCheckConfirm(){
+  if(!ytReady||ytConfirmed) return;
+  let s,t; try{ s=yt.getPlayerState(); t=yt.getCurrentTime(); }catch(e){ return; }
+  if(s===1 && t>=ytCueStart-0.3 && t<=ytCueStart+4){ if(!ytSeenAt) ytSeenAt=performance.now(); else if(performance.now()-ytSeenAt>1000){ ytConfirmed=true; applySpeed(); } }
+  else ytSeenAt=0;
+}
+function ytAd(){ return !ytReady || !ytConfirmed; }
 const V={
   _lt:0,_ltAt:-1e9,
   get currentTime(){ if(isYT()){ if(!ytReady) return ytPending?ytPending.t:0; if(performance.now()-this._ltAt<600) return this._lt; return yt.getCurrentTime(); } return vid.currentTime; },
-  set currentTime(t){ t=Math.max(0,t); if(isYT()){ if(ytReady){ yt.seekTo(t,true); this._lt=t; this._ltAt=performance.now(); } else ytPending={t,play:!!(ytPending&&ytPending.play)}; } else vid.currentTime=t; },
+  set currentTime(t){ t=Math.max(0,t); if(isYT()){ if(ytReady && !ytConfirmed){ ytCue(st.curFile||'main',t,!this.paused); } else if(ytReady){ yt.seekTo(t,true); this._lt=t; this._ltAt=performance.now(); } else ytPending={t,play:!!(ytPending&&ytPending.play)}; } else vid.currentTime=t; },
   get paused(){ if(isYT()){ if(!ytReady) return true; const s=yt.getPlayerState(); return !(s===1||s===3); } return vid.paused; },
   get ended(){ return isYT() ? (ytReady && yt.getPlayerState()===0) : vid.ended; },
   get duration(){ return isYT() ? (ytLoaded==='main'?YT_LEN:st.praiseDur) : vid.duration; },
   play(){ if(isYT()){ if(ytReady) yt.playVideo(); else { ytPending=ytPending||{t:0}; ytPending.play=true; } return Promise.resolve(); } return vid.play(); },
   pause(){ if(isYT()){ if(ytReady) yt.pauseVideo(); } else vid.pause(); },
 };
-window.onYouTubeIframeAPIReady=function(){
-  yt=new YT.Player('yt',{videoId:YT_ID,playerVars:{rel:0,playsinline:1,modestbranding:1,controls:1},
+function makePlayer(f){
+  const o=PL[f];
+  o.pl=new YT.Player(o.el,{videoId:YT_IDS[f],playerVars:{rel:0,playsinline:1,modestbranding:1,controls:1},
     events:{
-      onReady:()=>{ ytReady=true; try{ytRates=yt.getAvailablePlaybackRates();}catch(e){}
-        if(ytPending){ const pf=ytPending.f||'main', pt=ytPending.t, pp=ytPending.play&&isYT(); ytPending=null;
-          if(pf!=='main'){ ytLoaded=pf; yt[pp?'loadVideoById':'cueVideoById']({videoId:YT_IDS[pf],startSeconds:pt}); }
-          else { yt.seekTo(pt,true); if(pp) yt.playVideo(); else yt.pauseVideo(); } }
-        applySpeed(); renderSpeed(); drawTimeline(); },
-      onStateChange:e=>{ if(e.data===1 && isYT()){ const r=st.speed.dance; try{ if(Math.abs(yt.getPlaybackRate()-r)>0.01) yt.setPlaybackRate(r); }catch(_){} }
-        if(e.data===0 && ytLoaded==='praise'){ try{ setPraiseDur(yt.getDuration()); }catch(_){} } },
-      onError:e=>{ const el=$('#fileerr'); el.style.display='block'; el.innerHTML='⚠️ 유튜브 영상을 페이지 안에서 재생할 수 없어요 (오류 '+e.data+'). <a href="https://www.youtube.com/watch?v='+YT_ID+'" target="_blank" rel="noopener">유튜브에서 직접 보기</a>'; }
+      onReady:()=>{ o.ready=true; if(f==='main'){ try{ytRates=o.pl.getAvailablePlaybackRates();}catch(e){} }
+        if(ytLoaded===f){ yt=o.pl; ytReady=true;
+          if(ytPending && (ytPending.f||'main')===f){ const pt=ytPending.t, pp=ytPending.play&&isYT(); ytPending=null; ytCue(f,pt,pp); } }
+        renderSpeed(); drawTimeline(); },
+      onStateChange:e=>{ if(ytLoaded!==f) return;
+        if(e.data===1 && isYT() && ytConfirmed){ const r=st.speed.dance; try{ if(Math.abs(o.pl.getPlaybackRate()-r)>0.01) o.pl.setPlaybackRate(r); }catch(_){} }
+        if(e.data===0 && f==='praise'){ try{ setPraiseDur(o.pl.getDuration()); }catch(_){} } },
+      onError:e=>{ const el=$('#fileerr'); el.style.display='block'; el.innerHTML='⚠️ 유튜브 영상을 페이지 안에서 재생할 수 없어요 (오류 '+e.data+'). <a href="https://www.youtube.com/watch?v='+YT_IDS[f]+'" target="_blank" rel="noopener">유튜브에서 직접 보기</a>'; }
     }});
-};
+  if(ytLoaded===f) yt=o.pl;
+}
+window.onYouTubeIframeAPIReady=function(){ makePlayer('main'); makePlayer('praise'); };
 
 /* ===================== 유틸 ===================== */
 const fmt = (t,dec=1)=>{t=Math.max(0,t);t=Math.round(t*10**dec)/10**dec;const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(dec)};
@@ -345,9 +375,7 @@ function currentSongId(){
 function loadFile(f,url,t,play){
   if(isYT()){
     st.curFile=f;
-    if(!ytReady){ ytPending={f,t,play}; drawTimeline(); return; }
-    if(ytLoaded!==f){ ytLoaded=f; yt[play?'loadVideoById':'cueVideoById']({videoId:YT_IDS[f],startSeconds:t}); V._lt=t; V._ltAt=performance.now()+900; }
-    else { V.currentTime=t; if(play) V.play(); else V.pause(); }
+    ytCue(f,t,play);
     drawTimeline(); return;
   }
   if(st.curFile!==f){
@@ -422,9 +450,8 @@ function showLoopInfo(){
   const el=$('#loopinfo'); el.style.display=st.loops?'block':'none'; el.textContent='🔁 '+st.loops+'번째 반복';
 }
 // timeupdate는 느려서 rAF로 체크
-let wasAd=null;
 function frame(){
-  if(isYT()&&ytReady){ const ad=ytAd(); if(wasAd===true&&!ad) applySpeed(); wasAd=ad; }
+  if(isYT()) ytCheckConfirm();
   onTick(); updateTimeUI(); updateTags(); drawFormation();
   requestAnimationFrame(frame);
 }
@@ -481,7 +508,7 @@ function setMode(m){
 
 /* ===================== 배속/반복/기타 ===================== */
 function applySpeed(){ const r=st.speed[st.mode]; const note=$('#speedNote');
-  if(isYT()){ if(!ytReady) return; yt.setPlaybackRate(r);
+  if(isYT()){ if(!ytReady||!ytConfirmed) return; yt.setPlaybackRate(r);
     // 유튜브가 그 배속을 지원하지 않으면 가까운 값으로 바꿔 재생함 → 실제 배속을 확인해서 알려줌
     clearTimeout(applySpeed.tm); applySpeed.tm=setTimeout(()=>{ if(!isYT()||ytAd()) return; const a=yt.getPlaybackRate();
       note.textContent = Math.abs(a-r)>0.01 ? `유튜브가 ${r}배를 지원하지 않아 ${a}배로 재생 중` : ''; },700);
@@ -656,27 +683,29 @@ function drawFormation(){
   const pts=MEMBERS.map((m,k)=>{const q=p[k]; if(!q) return null;
     return {m, x:sx+34+q[2]*(sw-68), y:sy+34+q[3]*(sh-68), est:!q[4]};});
   const flip = st.flip; // 좌우 반전 켜면 대형도도 같이 반전
-  // 내 포지션 궤적: 지난 5초(연하게) + 앞으로 5초(점선·화살표), 현재 곡 구간 안에서만
-  const mk=MEMBERS.findIndex(m=>m.id===st.me);
-  if(mk>=0){
-    const segs=SOURCES.dance.segs; let lo=ft-5, hi=ft+5;
+  // 동선(궤적): 지난 3초(연한 선) + 앞으로 3초(점선·화살표), 현재 곡 구간 안에서만
+  const TR_S=3;
+  const trk=MEMBERS.map((m,k)=>k).filter(k=>st.trailAll || MEMBERS[k].id===st.me);
+  if(trk.length){
+    const segs=SOURCES.dance.segs; let lo=ft-TR_S, hi=ft+TR_S;
     for(const id in segs){ const g=segs[id]; if(g.f==='main' && ft>=g.a && ft<g.b){ lo=Math.max(lo,g.a); hi=Math.min(hi,g.b); } }
-    const P=t=>{ const q=trackAt(t); if(!q||!q[mk]) return null; let x=sx+34+q[mk][2]*(sw-68); if(flip) x=sx+sw-(x-sx); return [x, sy+34+q[mk][3]*(sh-68)]; };
-    const path=(t0,t1)=>{ const a=[]; for(let t=t0;t<=t1+1e-6;t+=0.2){ const q=P(t); if(q) a.push(q); } return a; };
-    const col=MEMBERS[mk].color;
-    const past=path(lo,ft), fut=path(ft,hi);
-    cx.lineCap='round'; cx.lineJoin='round'; cx.strokeStyle=col;
-    if(past.length>1){ cx.globalAlpha=.3; cx.lineWidth=7; cx.beginPath(); past.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1])); cx.stroke(); }
-    if(fut.length>1){
-      cx.globalAlpha=.95; cx.lineWidth=5; cx.setLineDash([10,9]); cx.beginPath(); fut.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1])); cx.stroke(); cx.setLineDash([]);
-      // 1초마다 점 + 숫자
-      cx.fillStyle=col; cx.font='700 15px sans-serif'; cx.textAlign='center';
-      let lp=P(ft)||[-99,-99]; for(let s=1;s<=5;s++){ const t=ft+s; if(t>hi) break; const q=P(t); if(!q) continue; cx.beginPath(); cx.arc(q[0],q[1],5,0,7); cx.fill(); if(Math.hypot(q[0]-lp[0],q[1]-lp[1])>34){ cx.fillText(s+'초',q[0],q[1]-11); lp=q; } }
-      // 끝 화살표
-      const e=fut[fut.length-1], d=fut[Math.max(0,fut.length-4)], ang=Math.atan2(e[1]-d[1],e[0]-d[0]);
-      if(Math.hypot(e[0]-d[0],e[1]-d[1])>2){ cx.beginPath(); cx.moveTo(e[0]+Math.cos(ang)*14,e[1]+Math.sin(ang)*14); cx.lineTo(e[0]+Math.cos(ang+2.5)*12,e[1]+Math.sin(ang+2.5)*12); cx.lineTo(e[0]+Math.cos(ang-2.5)*12,e[1]+Math.sin(ang-2.5)*12); cx.closePath(); cx.fill(); }
-    }
-    cx.globalAlpha=1;
+    trk.forEach(mk=>{
+      const isMe=MEMBERS[mk].id===st.me, dimO=st.me&&!isMe;
+      const P=t=>{ const q=trackAt(t); if(!q||!q[mk]) return null; let x=sx+34+q[mk][2]*(sw-68); if(flip) x=sx+sw-(x-sx); return [x, sy+34+q[mk][3]*(sh-68)]; };
+      const path=(t0,t1)=>{ const a=[]; for(let t=t0;t<=t1+1e-6;t+=0.2){ const q=P(t); if(q) a.push(q); } return a; };
+      const col=MEMBERS[mk].color, k=dimO?.5:1, wd=isMe?1:0.75;
+      const past=path(lo,ft), fut=path(ft,hi);
+      cx.lineCap='round'; cx.lineJoin='round'; cx.strokeStyle=col; cx.fillStyle=col;
+      if(past.length>1){ cx.globalAlpha=.28*k; cx.lineWidth=7*wd; cx.beginPath(); past.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1])); cx.stroke(); }
+      if(fut.length>1){
+        cx.globalAlpha=.95*k; cx.lineWidth=5*wd; cx.setLineDash([10,9]); cx.beginPath(); fut.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1])); cx.stroke(); cx.setLineDash([]);
+        cx.font='700 15px sans-serif'; cx.textAlign='center';
+        let lp=P(ft)||[-99,-99]; for(let s=1;s<=TR_S;s++){ const t=ft+s; if(t>hi) break; const q=P(t); if(!q) continue; cx.beginPath(); cx.arc(q[0],q[1],4*wd+1,0,7); cx.fill(); if(isMe && Math.hypot(q[0]-lp[0],q[1]-lp[1])>34){ cx.fillText(s+'초',q[0],q[1]-11); lp=q; } }
+        const e=fut[fut.length-1], d=fut[Math.max(0,fut.length-4)], ang=Math.atan2(e[1]-d[1],e[0]-d[0]), L=14*wd;
+        if(Math.hypot(e[0]-d[0],e[1]-d[1])>2){ cx.beginPath(); cx.moveTo(e[0]+Math.cos(ang)*L,e[1]+Math.sin(ang)*L); cx.lineTo(e[0]+Math.cos(ang+2.5)*L*.85,e[1]+Math.sin(ang+2.5)*L*.85); cx.lineTo(e[0]+Math.cos(ang-2.5)*L*.85,e[1]+Math.sin(ang-2.5)*L*.85); cx.closePath(); cx.fill(); }
+      }
+      cx.globalAlpha=1;
+    });
   }
   pts.forEach(o=>{ if(!o) return; if(flip) o.x = sx+sw-(o.x-sx);
     const me=st.me===o.m.id, dim=st.me&&!me, r=me?30:24;
@@ -741,6 +770,7 @@ document.addEventListener('keydown',e=>{
 
 /* ===================== 시작 ===================== */
 st.sync=load('sync',0); setSync(0); showPlayer();
+st.trailAll=load('trailAll',false); $('#cTrail').checked=st.trailAll; $('#cTrail').onchange=e=>{st.trailAll=e.target.checked; save('trailAll',st.trailAll);};
 buildTags(); renderModes(); renderSongs(); renderSpeed(); renderRepeat(); renderGap(); renderAB(); renderBms(); renderMembers();
 $('#cTags').checked=st.tags; $('#cFlip').checked=st.flip; $('#vwrap').classList.toggle('flip',st.flip);
 $('#stage').classList.toggle('portrait', st.mode==='jenny');
